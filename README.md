@@ -24,7 +24,7 @@ Chaque point est un échange réseau, inventé pour l'exemple. La couleur du fon
 
 | Bonnes réponses | Avant | Après |
 |---|---:|---:|
-| Anciennes classes | 95,3 % | 17,3 % |
+| Anciennes classes | 97,2 % | 12,2 % |
 | Nouvelle attaque | 0,0 % | 100,0 % |
 
 **Ce qu'on observe.** Le modèle reconnaît parfaitement la nouvelle attaque (zone rouge), mais il la voit aussi là où se trouvent les attaques A et B. Seule une partie du trafic normal est encore reconnue.
@@ -33,15 +33,11 @@ Chaque point est un échange réseau, inventé pour l'exemple. La couleur du fon
 
 ## Lancer le code
 
-Il faut Python 3.11 à 3.13. Sous Windows, dans PowerShell :
+Rien à installer : ouvrez le notebook de l'étape dans Google Colab, puis choisissez **Exécution > Tout exécuter**.
 
-```powershell
-git clone https://github.com/fouad-ghadi/incremental-intrusion-detection.git
-cd incremental-intrusion-detection
-python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python etape1_oubli.py
-```
+| Étape | Notebook |
+|---|---|
+| 1. Voir l'oubli | [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fouad-ghadi/incremental-intrusion-detection/blob/main/etape1_oubli.ipynb) |
 
 ## Références
 
