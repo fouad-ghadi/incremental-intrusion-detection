@@ -2,7 +2,7 @@
 
 Comment un détecteur d'intrusions peut-il apprendre de nouvelles attaques **sans oublier celles qu'il connaît déjà** ?
 
-Ce projet répond pas à pas, en sept notebooks. On part d'un exemple qu'on peut dessiner, et on finit sur de vraies données de trafic réseau.
+J'explore cette question pas à pas, en sept notebooks. Je pars d'un petit exemple qu'on peut dessiner, et je finis sur de vraies données de trafic réseau.
 
 ![F1 moyen de chaque méthode quand six attaques arrivent l'une après l'autre](resultats/etape7_a_la_suite.png)
 
@@ -24,7 +24,7 @@ Rien à installer : ouvrez une étape dans Google Colab, puis choisissez **Exéc
 
 ## Le problème
 
-Un petit réseau apprend trois types de trafic. On lui montre ensuite une nouvelle attaque, et rien d'autre. Il la voit alors presque partout, et ne reconnaît plus que 12 % des anciennes classes, contre 97 % avant.
+Un petit réseau apprend trois types de trafic. Je lui montre ensuite une nouvelle attaque, et rien d'autre. Il la voit alors presque partout, et ne reconnaît plus que 12 % des anciennes classes, contre 97 % avant.
 
 ![Réponses du modèle avant et après la mise à jour](resultats/etape1_oubli.png)
 
@@ -51,18 +51,17 @@ Un petit réseau apprend trois types de trafic. On lui montre ensuite une nouvel
 
 *Les deux colonnes de F1 viennent de deux expériences différentes (étapes 6 et 7) et ne se soustraient pas. L'oubli est la baisse du F1 d'une ancienne classe par rapport à son meilleur niveau passé.*
 
-**Ce qu'on en retient**
+## Ce que je retiens
 
-1. **Quelques exemples gardés font l'essentiel du travail** : environ 77 % du gain entre FT et BiC à l'étape 6.
-2. **Le savoir est surtout masqué.** Sur l'exemple dessiné, un modèle protégé par EWC retrouve 97 % des anciennes classes si on lui interdit de répondre « nouvelle attaque ». C'est ce biais qu'EEIL et BiC corrigent.
-3. **Les pertes s'accumulent.** L'écart avec le ré-entraînement complet passe d'environ 7 à 16 points entre la première et la sixième attaque.
-4. **Une partie de la baisse n'est pas de l'oubli.** Même la référence perd 12 points, car le problème devient plus difficile quand le nombre de classes augmente.
+Garder quelques anciens exemples fait l'essentiel du travail : environ 77 % du gain entre FT et BiC à l'étape 6.
+
+Le modèle n'a pas vraiment tout perdu. Sur l'exemple dessiné, un modèle protégé par EWC retrouve 97 % des anciennes classes si on lui interdit de répondre « nouvelle attaque ». Son savoir est surtout masqué, et c'est ce biais qu'EEIL et BiC corrigent.
+
+Les pertes s'accumulent quand même : l'écart entre BiC et le ré-entraînement complet passe d'environ 7 à 16 points entre la première et la sixième attaque. Mais tout n'est pas de l'oubli. Même la référence perd 12 points, car le problème devient plus difficile quand il y a plus de classes.
 
 ## Limites
 
-- Un seul jeu de données réel, un petit réseau et 5 ordres d'arrivée.
-- Le réseau lit des résumés d'échanges, alors que l'article de Cerasuolo et al. utilise un CNN sur les premiers paquets. Seules les tendances sont comparables.
-- La distillation de BiC est simplifiée, et la mémoire est tirée au hasard.
+Je n'ai testé qu'un seul jeu de données réel, avec un petit réseau et 5 ordres d'arrivée. Mon réseau lit des résumés d'échanges, alors que celui de Cerasuolo et al. est un CNN qui lit les premiers paquets : seules les tendances sont comparables. J'ai aussi simplifié la distillation de BiC, et la mémoire est tirée au hasard.
 
 ## Organisation du code
 
@@ -82,4 +81,3 @@ Un petit réseau apprend trois types de trafic. On lui montre ensuite une nouvel
 - J. Kirkpatrick et al., *Overcoming catastrophic forgetting in neural networks*, PNAS, 2017.
 - F. M. Castro et al., *End-to-End Incremental Learning*, ECCV, 2018.
 - Y. Wu et al., *Large Scale Incremental Learning*, CVPR, 2019.
-
