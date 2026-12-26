@@ -22,19 +22,36 @@ def reunir(*jeux):
     return tuple(torch.cat(parties) for parties in zip(*jeux))
 
 
-def nouveau_modele():
-    """Le même petit réseau que dans l'étape 1."""
-    return nn.Sequential(nn.Linear(2, 32), nn.ReLU(), nn.Linear(32, 4))
+def nouveau_modele(entrees=2, neurones=32, classes=4):
+    """Un petit réseau. Par défaut, le même que dans l'étape 1."""
+    return nn.Sequential(nn.Linear(entrees, neurones), nn.ReLU(), nn.Linear(neurones, classes))
 
 
-def entrainer(modele, points, etiquettes, tours=300):
-    """Modifie les poids du modèle pour réduire ses erreurs sur ces points."""
-    optimiseur = torch.optim.Adam(modele.parameters(), lr=0.01)
+def entrainer(modele, points, etiquettes, tours=300, pas=0.01, protection=None):
+    """Modifie les poids du modèle pour réduire ses erreurs sur ces points.
+
+    `protection` est une fonction facultative qui ajoute une pénalité à l'erreur.
+    C'est elle qui change d'une méthode à l'autre (étapes 3 à 5).
+    """
+    optimiseur = torch.optim.Adam(modele.parameters(), lr=pas)
     for _ in range(tours):
-        erreur = nn.functional.cross_entropy(modele(points), etiquettes)
+        scores = modele(points)
+        erreur = nn.functional.cross_entropy(scores, etiquettes)
+        if protection is not None:
+            erreur = erreur + protection(modele, scores)
         optimiseur.zero_grad()
         erreur.backward()
         optimiseur.step()
+
+
+def choisir_memoire(points, etiquettes, par_classe=25):
+    """Garde quelques exemples de chaque classe, tirés au hasard (étape 2)."""
+    gardes = []
+    for c in etiquettes.unique():
+        positions = torch.where(etiquettes == c)[0]
+        gardes.append(positions[torch.randperm(len(positions))[:par_classe]])
+    gardes = torch.cat(gardes)
+    return points[gardes], etiquettes[gardes]
 
 
 def bonnes_reponses(modele, points, etiquettes):
@@ -64,3 +81,33 @@ def comparer(modeles, points, etiquettes):
         dessiner(axe, modele, points, etiquettes, titre)
     figure.tight_layout()
     return figure
+
+
+def plusieurs_essais(methodes, essais=10, nouveaux=200, par_classe=25):
+    """Recommence toute l'expérience avec des hasards différents.
+
+    `methodes` : {nom: fonction(depart, nouvelles, memoire)}.
+    Renvoie {nom: tableau des scores}, une ligne par essai, avec deux colonnes :
+    anciennes classes et nouvelle attaque.
+    """
+    resultats = {nom: [] for nom in methodes}
+    for essai in range(essais):
+        torch.manual_seed(essai)
+        tests = fabriquer_donnees(ANCIENNES, 500), fabriquer_donnees(NOUVELLE, 500)
+        anciennes, nouvelles = fabriquer_donnees(ANCIENNES), fabriquer_donnees(NOUVELLE, nouveaux)
+        depart = nouveau_modele()
+        entrainer(depart, *anciennes)
+        memoire = choisir_memoire(*anciennes, par_classe)
+        for nom, methode in methodes.items():
+            modele = methode(depart, nouvelles, memoire)
+            resultats[nom].append([bonnes_reponses(modele, *test) for test in tests])
+    return {nom: torch.tensor(scores) for nom, scores in resultats.items()}
+
+
+def afficher_tableau(resultats, colonnes=("Anciennes classes", "Nouvelle attaque")):
+    """Affiche la moyenne et l'écart-type de chaque méthode."""
+    largeur = max(len(nom) for nom in resultats) + 3
+    print(" " * largeur + "".join(f"{c:>20s}" for c in colonnes))
+    for nom, scores in resultats.items():
+        cases = [f"{m:.1f} ± {e:.1f} %" for m, e in zip(scores.mean(0), scores.std(0))]
+        print(f"{nom:{largeur}s}" + "".join(f"{case:>20s}" for case in cases))

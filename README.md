@@ -2,64 +2,83 @@
 
 Comment un détecteur d'intrusions peut-il apprendre de nouvelles attaques **sans oublier celles qu'il connaît déjà** ?
 
-Ce projet construit la réponse pas à pas, en partant d'un exemple qu'on peut dessiner, jusqu'à de vraies données de trafic réseau.
+Ce projet répond pas à pas, en sept notebooks. On part d'un exemple qu'on peut dessiner, et on finit sur de vraies données de trafic réseau.
 
-## Avancement
+![F1 moyen de chaque méthode quand six attaques arrivent l'une après l'autre](resultats/etape7_a_la_suite.png)
 
-- [x] **Étape 1.** Voir l'oubli catastrophique
-- [x] **Étape 2.** Garder quelques anciens exemples (FT-Mem)
-- [ ] **Étape 3.** Protéger les poids importants (EWC)
-- [ ] **Étape 4.** Imiter l'ancien modèle (EEIL)
-- [ ] **Étape 5.** Corriger le biais vers la nouvelle classe (BiC)
-- [ ] **Étape 6.** Passer à de vraies données réseau
-- [ ] **Étape 7.** Ajouter plusieurs attaques à la suite et comparer les méthodes
+*Le modèle connaît le trafic normal et deux attaques, puis en apprend six autres une par une. La référence est ré-entraînée avec toutes les données à chaque fois. Moyenne sur 5 ordres d'arrivée, jeu de données UNSW-NB15.*
 
-## Étape 1 : voir l'oubli
+## Les étapes
 
-Un petit réseau de neurones apprend trois types de trafic. On lui montre ensuite une nouvelle attaque, et rien d'autre : c'est le *fine-tuning*, la mise à jour la plus simple.
+Rien à installer : ouvrez une étape dans Google Colab, puis choisissez **Exécution > Tout exécuter**.
+
+| Étape | Sujet | Notebook |
+|---:|---|---|
+| 1 | Voir l'oubli catastrophique (FT) | [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fouad-ghadi/incremental-intrusion-detection/blob/main/etape1_oubli.ipynb) |
+| 2 | Garder quelques anciens exemples (FT-Mem) | [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fouad-ghadi/incremental-intrusion-detection/blob/main/etape2_memoire.ipynb) |
+| 3 | Protéger les poids importants (EWC) | [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fouad-ghadi/incremental-intrusion-detection/blob/main/etape3_ewc.ipynb) |
+| 4 | Imiter l'ancien modèle (EEIL) | [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fouad-ghadi/incremental-intrusion-detection/blob/main/etape4_eeil.ipynb) |
+| 5 | Corriger le biais (BiC) | [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fouad-ghadi/incremental-intrusion-detection/blob/main/etape5_bic.ipynb) |
+| 6 | Passer à de vraies données réseau | [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fouad-ghadi/incremental-intrusion-detection/blob/main/etape6_vraies_donnees.ipynb) |
+| 7 | Ajouter six attaques à la suite | [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fouad-ghadi/incremental-intrusion-detection/blob/main/etape7_a_la_suite.ipynb) |
+
+## Le problème
+
+Un petit réseau apprend trois types de trafic. On lui montre ensuite une nouvelle attaque, et rien d'autre. Il la voit alors presque partout, et ne reconnaît plus que 12 % des anciennes classes, contre 97 % avant.
 
 ![Réponses du modèle avant et après la mise à jour](resultats/etape1_oubli.png)
 
-Chaque point est un échange réseau, inventé pour l'exemple. La couleur du fond indique ce que répond le modèle à cet endroit.
+## Les cinq méthodes
 
-| Bonnes réponses | Avant | Après |
-|---|---:|---:|
-| Anciennes classes | 97,2 % | 12,2 % |
-| Nouvelle attaque | 0,0 % | 100,0 % |
-
-**Ce qu'on observe.** Le modèle reconnaît parfaitement la nouvelle attaque (zone rouge), mais il la voit aussi là où se trouvent les attaques A et B. Seule une partie du trafic normal est encore reconnue.
-
-**Pourquoi.** Pendant la mise à jour, toutes les données portent l'étiquette « Attaque C ». Répondre toujours « Attaque C » suffit donc à ne plus faire d'erreur, et rien ne pousse le réseau à conserver ses anciennes réponses. C'est l'*oubli catastrophique*.
-
-## Étape 2 : garder quelques anciens exemples
-
-On garde quelques anciens exemples par classe et on les remontre pendant la mise à jour. C'est le *rejeu*, ou FT-Mem.
-
-![Bonnes réponses selon le nombre d'exemples gardés](resultats/etape2_memoire.png)
-
-| Exemples gardés par classe | Anciennes classes | Nouvelle attaque |
-|---:|---:|---:|
-| 0 | 24,5 ± 4,2 % | 100,0 ± 0,0 % |
-| 1 | 66,1 ± 9,2 % | 99,9 ± 0,2 % |
-| 25 | 90,7 ± 2,0 % | 98,2 ± 0,8 % |
-| 200 (tout garder) | 95,0 ± 1,2 % | 95,1 ± 1,6 % |
-
-*Moyenne et écart-type sur 10 essais, sur les données inventées de l'étape 1.*
-
-**Ce qu'on observe.** Quelques exemples suffisent à éviter la plus grande partie de l'oubli, puis le gain ralentit. En échange, la nouvelle attaque est un peu moins bien reconnue : c'est le *dilemme stabilité-plasticité*.
-
-## Lancer le code
-
-Rien à installer : ouvrez le notebook de l'étape dans Google Colab, puis choisissez **Exécution > Tout exécuter**.
-
-| Étape | Notebook |
+| Méthode | Idée |
 |---|---|
-| 1. Voir l'oubli | [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fouad-ghadi/incremental-intrusion-detection/blob/main/etape1_oubli.ipynb) |
-| 2. Garder quelques exemples | [![Ouvrir dans Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/fouad-ghadi/incremental-intrusion-detection/blob/main/etape2_memoire.ipynb) |
+| FT | Apprendre la nouvelle attaque seulement |
+| FT-Mem | Remontrer 25 anciens exemples par classe |
+| EWC | FT-Mem, et retenir les poids importants |
+| EEIL | FT-Mem, imiter l'ancien modèle, puis rééquilibrer |
+| BiC | FT-Mem, imiter l'ancien modèle, puis corriger le score de la nouvelle attaque |
+
+## Résultats sur UNSW-NB15
+
+| Méthode | F1 après 1 attaque | F1 après 6 attaques | Oubli après 6 attaques |
+|---|---:|---:|---:|
+| FT | 3,3 ± 1,5 | 5,7 ± 4,0 | 51,4 ± 5,1 |
+| FT-Mem | 48,3 ± 5,5 | 47,4 ± 4,6 | 23,4 ± 3,8 |
+| EWC | 52,7 ± 6,7 | 46,9 ± 6,6 | 24,8 ± 6,7 |
+| EEIL | 60,2 ± 0,6 | 53,6 ± 0,9 | 20,5 ± 1,2 |
+| BiC | 61,5 ± 0,9 | 52,5 ± 1,0 | 19,8 ± 2,2 |
+| *Ré-entraînement complet* | *68,5 ± 0,5* | *69,0 ± 0,7* | *12,3 ± 0,6* |
+
+*Les deux colonnes de F1 viennent de deux expériences différentes (étapes 6 et 7) et ne se soustraient pas. L'oubli est la baisse du F1 d'une ancienne classe par rapport à son meilleur niveau passé.*
+
+**Ce qu'on en retient**
+
+1. **Quelques exemples gardés font l'essentiel du travail** : environ 77 % du gain entre FT et BiC à l'étape 6.
+2. **Le savoir est surtout masqué.** Sur l'exemple dessiné, un modèle protégé par EWC retrouve 97 % des anciennes classes si on lui interdit de répondre « nouvelle attaque ». C'est ce biais qu'EEIL et BiC corrigent.
+3. **Les pertes s'accumulent.** L'écart avec le ré-entraînement complet passe d'environ 7 à 16 points entre la première et la sixième attaque.
+4. **Une partie de la baisse n'est pas de l'oubli.** Même la référence perd 12 points, car le problème devient plus difficile quand le nombre de classes augmente.
+
+## Limites
+
+- Un seul jeu de données réel, un petit réseau et 5 ordres d'arrivée.
+- Le réseau lit des résumés d'échanges, alors que l'article de Cerasuolo et al. utilise un CNN sur les premiers paquets. Seules les tendances sont comparables.
+- La distillation de BiC est simplifiée, et la mémoire est tirée au hasard.
+
+## Organisation du code
+
+| Fichier | Contenu |
+|---|---|
+| `etape1_...` à `etape7_...` | Les notebooks, avec leurs résultats |
+| `methodes.py` | Les cinq méthodes |
+| `outils.py` | Le réseau, l'entraînement et les dessins |
+| `donnees_reelles.py` | Le chargement et le nettoyage de UNSW-NB15 |
 
 ## Références
 
+- N. Moustafa et J. Slay, *UNSW-NB15: a comprehensive data set for network intrusion detection systems*, MilCIS, 2015. Le code télécharge une [copie publique](https://huggingface.co/datasets/Mouwiya/UNSW-NB15) de ce jeu.
 - F. Cerasuolo et al., *Attack-adaptive network intrusion detection systems for IoT networks through class incremental learning*, Computer Networks, 2025.
+- M. Z. A. Mia et al., *Neuromorphic Cybersecurity with Semi-supervised Lifelong Learning*, ICONS, 2025.
+- A. Chaudhry et al., *Riemannian Walk for Incremental Learning*, ECCV, 2018.
 - J. Kirkpatrick et al., *Overcoming catastrophic forgetting in neural networks*, PNAS, 2017.
 - F. M. Castro et al., *End-to-End Incremental Learning*, ECCV, 2018.
 - Y. Wu et al., *Large Scale Incremental Learning*, CVPR, 2019.
