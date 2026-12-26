@@ -1,4 +1,4 @@
-"""Chargement du jeu de données UNSW-NB15 (étapes 6 et 7).
+"""Chargement du jeu de données UNSW-NB15.
 
 Jeu créé par N. Moustafa et J. Slay, « UNSW-NB15: a comprehensive data set for
 network intrusion detection systems », MilCIS, 2015. Le fichier est téléchargé
@@ -16,8 +16,12 @@ SOURCE = "https://huggingface.co/datasets/Mouwiya/UNSW-NB15/resolve/main/UNSW_NB
 A_RETIRER = ["id", "label", "attack_cat", "stcpb", "dtcpb"]
 
 
-def charger(chemin="donnees/unsw_nb15.csv", minimum=300):
-    """Renvoie les mesures, le numéro de classe de chaque échange et le nom des classes."""
+def charger(classes=None, chemin="donnees/unsw_nb15.csv", minimum=300):
+    """Renvoie les mesures, le numéro de classe de chaque échange et le nom des classes.
+
+    `classes` choisit les types de trafic à garder. Par défaut : le trafic normal
+    et toutes les attaques qui ont au moins `minimum` exemples.
+    """
     chemin = Path(chemin)
     if not chemin.exists():
         chemin.parent.mkdir(exist_ok=True)
@@ -32,9 +36,10 @@ def charger(chemin="donnees/unsw_nb15.csv", minimum=300):
     garder = ~mesures.assign(classe=noms).duplicated()
     mesures, noms = mesures[garder], noms[garder]
 
-    comptes = noms.value_counts()
-    attaques = sorted(c for c in comptes.index if c != "Normal" and comptes[c] >= minimum)
-    classes = ["Normal", *attaques]
+    if classes is None:
+        comptes = noms.value_counts()
+        attaques = sorted(c for c in comptes.index if c != "Normal" and comptes[c] >= minimum)
+        classes = ["Normal", *attaques]
     garder = noms.isin(classes)
     return mesures[garder].to_numpy(np.float32), noms[garder].map(classes.index).to_numpy(), classes
 

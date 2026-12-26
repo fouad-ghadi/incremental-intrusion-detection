@@ -1,20 +1,13 @@
 """Fonctions communes aux notebooks. Elles sont expliquées dans l'étape 1."""
 import matplotlib.pyplot as plt
 import torch
-from matplotlib.colors import ListedColormap
 from torch import nn
 
-NOMS = ["Normal", "Attaque A", "Attaque B", "Attaque C\n(nouvelle)"]
-COULEURS = ["#257de0", "#f2a600", "#00b894", "#ec4647"]
-CENTRES = torch.tensor([[0.0, 0.0], [4.0, 0.0], [0.0, 4.0], [4.0, 4.0]])
+from donnees_reelles import Banc
+
+# Les trois attaques qui ont le plus d'exemples dans UNSW-NB15. Reconnaissance est la nouvelle.
+NOMS = ["Normal", "Exploits", "Fuzzers", "Reconnaissance"]
 ANCIENNES, NOUVELLE = [0, 1, 2], [3]
-
-
-def fabriquer_donnees(classes, nombre=200):
-    """Crée des points inventés : un nuage de points par type de trafic."""
-    points = torch.cat([CENTRES[c] + torch.randn(nombre, 2) for c in classes])
-    etiquettes = torch.cat([torch.full((nombre,), c) for c in classes])
-    return points, etiquettes
 
 
 def reunir(*jeux):
@@ -22,13 +15,13 @@ def reunir(*jeux):
     return tuple(torch.cat(parties) for parties in zip(*jeux))
 
 
-def nouveau_modele(entrees=2, neurones=32, classes=4):
-    """Un petit réseau. Par défaut, le même que dans l'étape 1."""
+def nouveau_modele(entrees, neurones=32, classes=4):
+    """Un petit réseau : une entrée par mesure, une sortie par type de trafic."""
     return nn.Sequential(nn.Linear(entrees, neurones), nn.ReLU(), nn.Linear(neurones, classes))
 
 
 def entrainer(modele, points, etiquettes, tours=300, pas=0.01, protection=None):
-    """Modifie les poids du modèle pour réduire ses erreurs sur ces points.
+    """Modifie les poids du modèle pour réduire ses erreurs sur ces échanges.
 
     `protection` est une fonction facultative qui ajoute une pénalité à l'erreur.
     C'est elle qui change d'une méthode à l'autre (étapes 3 à 5).
@@ -55,52 +48,64 @@ def choisir_memoire(points, etiquettes, par_classe=25):
 
 
 def bonnes_reponses(modele, points, etiquettes):
-    """Pourcentage de points bien reconnus."""
+    """Pourcentage d'échanges bien reconnus."""
     return 100 * (modele(points).argmax(1) == etiquettes).float().mean().item()
 
 
+def reponses(modele, points, etiquettes):
+    """Tableau des réponses en % : une ligne par vraie classe, une colonne par réponse."""
+    donnees = modele(points).argmax(1)
+    return [[100 * (donnees[etiquettes == vraie] == r).float().mean().item() for r in range(len(NOMS))]
+            for vraie in range(len(NOMS))]
+
+
 def dessiner(axe, modele, points, etiquettes, titre):
-    """Colorie chaque zone selon la réponse du modèle, puis ajoute les points."""
-    x, y = torch.meshgrid(torch.linspace(-4, 8, 300), torch.linspace(-4, 8, 300), indexing="xy")
-    grille = torch.stack([x.flatten(), y.flatten()], dim=1)
-    with torch.no_grad():
-        reponses = modele(grille).argmax(1).reshape(x.shape)
-    axe.pcolormesh(x, y, reponses, cmap=ListedColormap(COULEURS), vmin=-0.5, vmax=3.5, alpha=0.3, rasterized=True)
-    for c, nom in enumerate(NOMS):
-        choisis = points[etiquettes == c]
-        axe.scatter(choisis[:, 0], choisis[:, 1], s=12, color=COULEURS[c], edgecolor="white", linewidth=0.4)
-        axe.annotate(nom, CENTRES[c].tolist(), ha="center", va="center", fontsize=10, weight="bold",
-                     bbox={"boxstyle": "round,pad=0.25", "facecolor": "white", "edgecolor": "none", "alpha": 0.9})
-    axe.set(title=titre, xticks=[], yticks=[], xlim=(-4, 8), ylim=(-4, 8), aspect="equal")
+    """Dessine le tableau des réponses. Un modèle parfait aurait 100 % sur toute la diagonale."""
+    tableau = reponses(modele, points, etiquettes)
+    axe.imshow(tableau, cmap="Blues", vmin=0, vmax=100)
+    for ligne, valeurs in enumerate(tableau):
+        for colonne, valeur in enumerate(valeurs):
+            axe.text(colonne, ligne, f"{valeur:.0f} %", ha="center", va="center", fontsize=12,
+                     weight="bold" if ligne == colonne else "normal", color="white" if valeur > 55 else "#222222")
+    noms = [nom if c in ANCIENNES else nom + "\n(nouvelle)" for c, nom in enumerate(NOMS)]
+    axe.set(title=titre, xticks=range(4), yticks=range(4), xlabel="Réponse du modèle", ylabel="Vrai trafic")
+    axe.set_xticklabels(noms, fontsize=9)
+    axe.set_yticklabels(noms, fontsize=9)
+    axe.tick_params(length=0)
+    axe.spines[:].set_visible(False)
 
 
 def comparer(modeles, points, etiquettes):
     """Dessine côte à côte les réponses de plusieurs modèles : {titre: modèle}."""
-    figure, axes = plt.subplots(1, len(modeles), figsize=(5.2 * len(modeles), 5.4))
+    figure, axes = plt.subplots(1, len(modeles), figsize=(5.4 * len(modeles), 5))
     for axe, (titre, modele) in zip(axes, modeles.items()):
         dessiner(axe, modele, points, etiquettes, titre)
     figure.tight_layout()
     return figure
 
 
-def plusieurs_essais(methodes, essais=10, nouveaux=200, par_classe=25):
-    """Recommence toute l'expérience avec des hasards différents.
+def deux_scores(modele, test_anciennes, test_nouvelle):
+    return [bonnes_reponses(modele, *test_anciennes), bonnes_reponses(modele, *test_nouvelle)]
+
+
+def plusieurs_essais(methodes, mesures, classe_de, essais=10, mesurer=deux_scores):
+    """Recommence toute l'expérience en tirant d'autres échanges et un autre réseau de départ.
 
     `methodes` : {nom: fonction(depart, nouvelles, memoire)}.
-    Renvoie {nom: tableau des scores}, une ligne par essai, avec deux colonnes :
-    anciennes classes et nouvelle attaque.
+    Renvoie {nom: tableau des scores}, avec une ligne par essai.
     """
     resultats = {nom: [] for nom in methodes}
     for essai in range(essais):
         torch.manual_seed(essai)
-        tests = fabriquer_donnees(ANCIENNES, 500), fabriquer_donnees(NOUVELLE, 500)
-        anciennes, nouvelles = fabriquer_donnees(ANCIENNES), fabriquer_donnees(NOUVELLE, nouveaux)
-        depart = nouveau_modele()
+        banc = Banc(mesures, classe_de, ANCIENNES, graine=essai)
+        anciennes = banc.prendre("entrainement", ANCIENNES)
+        nouvelles = banc.prendre("entrainement", NOUVELLE)
+        tests = banc.prendre("test", ANCIENNES), banc.prendre("test", NOUVELLE)
+        depart = nouveau_modele(mesures.shape[1])
         entrainer(depart, *anciennes)
-        memoire = choisir_memoire(*anciennes, par_classe)
+        memoire = choisir_memoire(*anciennes)
         for nom, methode in methodes.items():
-            modele = methode(depart, nouvelles, memoire)
-            resultats[nom].append([bonnes_reponses(modele, *test) for test in tests])
+            resultats[nom].append(mesurer(methode(depart, nouvelles, memoire), *tests))
     return {nom: torch.tensor(scores) for nom, scores in resultats.items()}
 
 
